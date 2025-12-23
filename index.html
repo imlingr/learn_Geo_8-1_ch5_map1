@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>東北亞地理配對遊戲 (手機版)</title>
+    <style>
+        :root {
+            --c-blue: #0056b3;
+            --c-green: #28a745;
+            --c-orange: #fd7e14;
+            --c-pink: #e83e8c;
+            --bg-correct: #d4edda;
+            --border-color: #ccc;
+        }
+
+        body {
+            font-family: "Microsoft JhengHei", "Heiti TC", sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            /* 防止手機下拉重整干擾遊戲 */
+            overscroll-behavior: none; 
+        }
+
+        h1, h2 {
+            color: #333;
+            text-align: center;
+            font-size: 1.5em;
+            margin: 10px 0;
+        }
+
+        p {
+            text-align: center;
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 20px;
+        }
+
+        .game-container {
+            max-width: 900px;
+            width: 100%;
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            box-sizing: border-box;
+        }
+
+        .level-header {
+            background-color: #eee;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        /* 遊戲區域佈局 */
+        .play-area {
+            display: flex;
+            flex-direction: column; /* 手機版預設垂直排列 */
+            gap: 20px;
+        }
+
+        /* 大螢幕時改為並排 */
+        @media (min-width: 768px) {
+            .play-area {
+                flex-direction: row;
+                justify-content: space-between;
+            }
+        }
+
+        .question-col, .answer-pool-col {
+            flex: 1;
+            width: 100%;
+        }
+
+        .answer-pool-col {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border: 2px dashed #aaa;
+            border-radius: 8px;
+            min-height: 150px;
+            display: flex;
+            flex-wrap: wrap;
+            align-content: flex-start;
+            gap: 5px;
+        }
+
+        /* 題目框 */
+        .question-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            background: #fff;
+            padding: 5px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .q-label {
+            width: 60px;
+            font-weight: bold;
+            font-size: 1.1em;
+            color: #555;
+            text-align: center;
+            margin-right: 10px;
+            background: #e9ecef;
+            padding: 5px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        .drop-zone {
+            flex-grow: 1;
+            height: 45px;
+            border: 2px solid var(--border-color);
+            border-radius: 5px;
+            background-color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.3s;
+            position: relative; /* 為了定位 */
+        }
+
+        .drop-zone.correct {
+            background-color: var(--bg-correct);
+            border-color: var(--c-green);
+        }
+
+        /* 可拖曳的字卡 */
+        .draggable {
+            display: inline-block;
+            padding: 8px 12px;
+            margin: 0;
+            background-color: white;
+            border: 1px solid #999;
+            border-radius: 5px;
+            font-weight: bold;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.2);
+            user-select: none; /* 禁止選取文字 */
+            touch-action: none; /* 關鍵：禁止瀏覽器預設觸控行為（如捲動） */
+            cursor: grab;
+            z-index: 10;
+            white-space: nowrap;
+            font-size: 16px; /* 手機字體大小優化 */
+        }
+
+        .draggable:active {
+            cursor: grabbing;
+        }
+
+        /* 拖曳中的狀態 */
+        .draggable.dragging-active {
+            position: fixed; /* 浮在最上層 */
+            opacity: 0.8;
+            z-index: 9999;
+            pointer-events: none; /* 讓事件穿透去偵測底下的 drop-zone */
+            transform: scale(1.1);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        /* 變色邏輯 CSS */
+        .draggable[data-attempts="0"] { color: var(--c-blue); border-color: var(--c-blue); }
+        .draggable[data-attempts="1"] { color: var(--c-green); border-color: var(--c-green); }
+        .draggable[data-attempts="2"] { color: var(--c-orange); border-color: var(--c-orange); }
+        .draggable[data-attempts="3"] { color: var(--c-pink); border-color: var(--c-pink); }
+        .draggable.high-attempts { color: var(--c-pink); border-color: var(--c-pink); }
+
+        .controls {
+            margin-top: 20px;
+            text-align: center;
+            padding-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 40px;
+            font-size: 1.1em;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        .feedback-msg {
+            margin-top: 15px;
+            font-weight: bold;
+            min-height: 24px;
+            color: #d9534f;
+            white-space: pre-wrap;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h1>東北亞地理配對 (手機版)</h1>
+    <p>按住字卡拖曳到對應框中。<br>答錯會被退回並變色！</p>
+
+    <div class="game-container" id="section1">
+        <div class="level-header">第一關：地形與島嶼 (對應地圖代號)</div>
+        
+        <div class="play-area">
+            <div class="question-col" id="q-col-1"></div>
+
+            <div class="answer-pool-col" id="pool-1"></div>
+        </div>
+
+        <div class="controls">
+            <button onclick="checkAnswers(1)">送出批改</button>
+            <div class="feedback-msg" id="msg-1"></div>
+        </div>
+    </div>
+
+    <div class="game-container" id="section2">
+        <div class="level-header">第二關：氣候與洋流</div>
+        
+        <div class="play-area">
+            <div class="question-col" id="q-col-2"></div>
+
+            <div class="answer-pool-col" id="pool-2"></div>
+        </div>
+
+        <div class="controls">
+            <button onclick="checkAnswers(2)">送出批改</button>
+            <div class="feedback-msg" id="msg-2"></div>
+        </div>
+    </div>
+
+<script>
+    // 題目資料庫
+    const dataSection1 = [
+        { id: "p1_1", label: "甲", answer: "北海道" },
+        { id: "p1_2", label: "乙", answer: "本州" },
+        { id: "p1_3", label: "丙", answer: "四國" },
+        { id: "p1_4", label: "丁", answer: "九州" },
+        { id: "p1_5", label: "1", answer: "關東平原" },
+        { id: "p1_6", label: "2", answer: "濃尾平原" },
+        { id: "p1_7", label: "3", answer: "近畿平原" },
+        { id: "p1_8", label: "4", answer: "長白山" },
+        { id: "p1_9", label: "5", answer: "太白山脈" },
+        { id: "p1_10", label: "A", answer: "太平洋" },
+        { id: "p1_11", label: "B", answer: "日本海(東海)" }
+    ];
+
+    const dataSection2 = [
+        { id: "p2_1", label: "甲", answer: "親潮" },
+        { id: "p2_2", label: "乙", answer: "黑潮" },
+        { id: "p2_3", label: "1", answer: "冬季季風" },
+        { id: "p2_4", label: "2", answer: "夏季季風" }
+    ];
+
+    // 初始化遊戲
+    function initGame(sectionId, data) {
+        const qCol = document.getElementById(`q-col-${sectionId}`);
+        const pool = document.getElementById(`pool-${sectionId}`);
+        
+        // 洗牌
+        const shuffledAnswers = [...data].sort(() => Math.random() - 0.5);
+
+        // 生成題目框
+        data.forEach(item => {
+            const qDiv = document.createElement('div');
+            qDiv.className = 'question-item';
+            qDiv.innerHTML = `
+                <div class="q-label">${item.label}</div>
+                <div class="drop-zone" data-target-id="zone-${item.id}" data-correct="${item.answer}"></div>
+            `;
+            qCol.appendChild(qDiv);
+        });
+
+        // 生成答案卡
+        shuffledAnswers.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'draggable';
+            card.id = `card-${item.id}`;
+            card.textContent = item.answer;
+            card.setAttribute('data-attempts', 0);
+            card.setAttribute('data-val', item.answer);
+            
+            // 加入自定義的觸控/滑鼠監聽
+            addDragListeners(card);
+            
+            pool.appendChild(card);
+        });
+    }
+
+    // -----------------------------------------------------------
+    // 核心：自定義拖曳邏輯 (支援 Mouse 和 Touch)
+    // -----------------------------------------------------------
+    let currentDragInfo = null;
+
+    function addDragListeners(el) {
+        // 滑鼠事件
+        el.addEventListener('mousedown', handleStart);
+        // 觸控事件
+        el.addEventListener('touchstart', handleStart, { passive: false });
+    }
+
+    function handleStart(e) {
+        // 如果該卡片已經鎖定（答對），則不允許拖曳
+        if(e.target.classList.contains('locked')) return;
+
+        e.preventDefault(); // 防止手機選取文字或捲動
+
+        const el = e.target;
+        const isTouch = e.type === 'touchstart';
+        const pageX = isTouch ? e.touches[0].pageX : e.pageX;
+        const pageY = isTouch ? e.touches[0].pageY : e.pageY;
+
+        // 記錄初始資訊
+        currentDragInfo = {
+            el: el,
+            parent: el.parentElement,
+            startX: pageX,
+            startY: pageY,
+            initialLeft: el.getBoundingClientRect().left,
+            initialTop: el.getBoundingClientRect().top,
+            offsetX: pageX - el.getBoundingClientRect().left,
+            offsetY: pageY - el.getBoundingClientRect().top
+        };
+
+        // 設定拖曳中的樣式
+        el.classList.add('dragging-active');
+        el.style.left = (pageX - currentDragInfo.offsetX) + 'px';
+        el.style.top = (pageY - currentDragInfo.offsetY) + 'px';
+        // 寬度設定為固定，避免脫離容器後變形
+        el.style.width = el.offsetWidth + 'px';
+
+        // 加入移動和結束的監聽 (綁定在 document 以防滑出範圍)
+        if (isTouch) {
+            document.addEventListener('touchmove', handleMove, { passive: false });
+            document.addEventListener('touchend', handleEnd);
+        } else {
+            document.addEventListener('mousemove', handleMove);
+            document.addEventListener('mouseup', handleEnd);
+        }
+    }
+
+    function handleMove(e) {
+        if (!currentDragInfo) return;
+        e.preventDefault(); // 關鍵：防止手機畫面捲動
+
+        const isTouch = e.type === 'touchmove';
+        const pageX = isTouch ? e.touches[0].pageX : e.pageX;
+        const pageY = isTouch ? e.touches[0].pageY : e.pageY;
+
+        const el = currentDragInfo.el;
+        el.style.left = (pageX - currentDragInfo.offsetX) + 'px';
+        el.style.top = (pageY - currentDragInfo.offsetY) + 'px';
+    }
+
+    function handleEnd(e) {
+        if (!currentDragInfo) return;
+
+        const el = currentDragInfo.el;
+        const isTouch = e.type === 'touchend';
+        
+        // 移除監聽
+        document.removeEventListener('touchmove', handleMove);
+        document.removeEventListener('touchend', handleEnd);
+        document.removeEventListener('mousemove', handleMove);
+        document.removeEventListener('mouseup', handleEnd);
+
+        // 為了偵測底下的元素，先暫時隱藏拖曳物
+        el.style.display = 'none';
+        
+        // 取得手指/滑鼠放開位置的元素
+        let clientX, clientY;
+        if (isTouch) {
+            // touchend 沒有 touches，要用 changedTouches
+            clientX = e.changedTouches[0].clientX;
+            clientY = e.changedTouches[0].clientY;
+        } else {
+            clientX = e.clientX;
+            clientY = e.clientY;
+        }
+
+        let elemBelow = document.elementFromPoint(clientX, clientY);
+        el.style.display = ''; // 恢復顯示
+
+        // 尋找最近的 drop-zone 或 answer-pool
+        let dropTarget = elemBelow ? elemBelow.closest('.drop-zone, .answer-pool-col') : null;
+
+        // 重置樣式
+        el.classList.remove('dragging-active');
+        el.style.position = '';
+        el.style.left = '';
+        el.style.top = '';
+        el.style.width = '';
+        el.style.zIndex = '';
+
+        if (dropTarget) {
+            // 規則：如果目標是 drop-zone 且裡面已經有東西，且不是自己，則不允許放入（或交換，這裡簡化為彈回原處）
+            if (dropTarget.classList.contains('drop-zone')) {
+                 if (dropTarget.children.length > 0 && dropTarget.children[0] !== el) {
+                     // 該格子已有卡片 -> 回到原處
+                     currentDragInfo.parent.appendChild(el);
+                 } else {
+                     // 放入格子
+                     dropTarget.appendChild(el);
+                 }
+            } else {
+                // 放回池子
+                dropTarget.appendChild(el);
+            }
+        } else {
+            // 放開的位置無效 -> 彈回原處
+            currentDragInfo.parent.appendChild(el);
+        }
+
+        currentDragInfo = null;
+    }
+
+    // -----------------------------------------------------------
+    // 批改與邏輯
+    // -----------------------------------------------------------
+    function checkAnswers(sectionId) {
+        const zones = document.querySelectorAll(`#section${sectionId} .drop-zone`);
+        const msgDiv = document.getElementById(`msg-${sectionId}`);
+        const pool = document.getElementById(`pool-${sectionId}`);
+        let countCorrect = 0;
+        let countWrong = 0;
+        let total = zones.length;
+
+        zones.forEach(zone => {
+            // 已經對的跳過
+            if (zone.classList.contains('correct')) {
+                countCorrect++;
+                return;
+            }
+
+            const card = zone.querySelector('.draggable');
+            const correctAnswer = zone.getAttribute('data-correct');
+
+            if (card) {
+                const userAnswer = card.getAttribute('data-val');
+                if (userAnswer === correctAnswer) {
+                    // 答對
+                    zone.classList.add('correct');
+                    card.classList.add('locked'); // CSS 標記鎖定
+                    // 移除拖曳監聽，讓它不能再動
+                    // 雖然 removeEventListener 需要具名函數，這裡簡單透過 if(locked) return 處理
+                    countCorrect++;
+                } else {
+                    // 答錯 -> 退回 Pool
+                    countWrong++;
+                    returnToPool(card, pool);
+                }
+            }
+        });
+
+        if (countCorrect === total) {
+            msgDiv.textContent = "🎉 太棒了！全對！";
+            msgDiv.style.color = "green";
+        } else {
+            let msg = `目前答對 ${countCorrect} 題。`;
+            if (countWrong > 0) msg += `\n有 ${countWrong} 題答錯被退回，請看顏色提示再試一次！`;
+            else msg += `\n還有空格未填喔！`;
+            msgDiv.textContent = msg;
+            msgDiv.style.color = "red";
+        }
+    }
+
+    function returnToPool(card, pool) {
+        // 增加嘗試次數
+        let attempts = parseInt(card.getAttribute('data-attempts'));
+        attempts++;
+        card.setAttribute('data-attempts', attempts);
+
+        if (attempts >= 3) {
+            card.classList.add('high-attempts');
+        }
+
+        // 移回 Pool
+        pool.appendChild(card);
+    }
+
+    // 啟動
+    window.onload = function() {
+        initGame(1, dataSection1);
+        initGame(2, dataSection2);
+    };
+
+</script>
+
+</body>
+</html>
